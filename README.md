@@ -1,6 +1,6 @@
 # MarchenCode
 
-This repo contains GPU-optimized Python (CuPy) code to compute Marchenko Green's functions and subsurface images from single-sided surface reflection data. **marchenko_gpu_optimized.ipynb** computes the **Marchenko Green's functions** and **focusing functions** from the **input reflectivity**, **direct arrival**, **focusing window ($\Theta$)**, and **ground-truth Green's functions** (for comparison). **marchenko_imaging_gpu_optimized.ipynb** implements **Marchenko-based imaging** using the retrieved **upgoing Green's function** $G^-$ and the **causal direct arrival** $T_d$ (the time reversal of the initial downgoing focusing function $f_0^+$). I embarked on this project in an effort to understand the Marchenko methods. For learners proficient in MATLAB, you can download the original version of the code in MATLAB [here](https://wiki.seg.org/wiki/Software:Marchenko_for_imaging) by [`Angus Lomas and Andrew Curtis`](https://www.geos.ed.ac.uk/~acurtis/assets/Lomas_Curtis_Geop_March_2019.pdf).
+This repo contains GPU-optimized Python (CuPy) code to compute Marchenko Green's functions and subsurface images from single-sided surface reflection data. **marchenko_gpu_optimized.ipynb** computes the **Marchenko Green's functions** and **focusing functions** from the **input reflectivity**, **direct arrival**, **focusing window** ($\Theta$), and **ground-truth Green's functions** (for comparison). **marchenko_imaging_gpu_optimized.ipynb** implements **Marchenko-based imaging** using the retrieved **upgoing Green's function** ($G^-$) and the **causal direct arrival** ($T_d$, the time reversal of the initial downgoing focusing function $f_0^+$). I embarked on this project in an effort to understand the Marchenko methods. For learners proficient in MATLAB, you can download the original version of the code in MATLAB [here](https://wiki.seg.org/wiki/Software:Marchenko_for_imaging) by [`Angus Lomas and Andrew Curtis`](https://www.geos.ed.ac.uk/~acurtis/assets/Lomas_Curtis_Geop_March_2019.pdf).
 
 ---
 
@@ -10,7 +10,7 @@ This repo contains GPU-optimized Python (CuPy) code to compute Marchenko Green's
 
 The Marchenko method reconstructs the **Green's functions** (both upgoing and downgoing) between a subsurface virtual source (focal point $\mathbf{x}_f$) and surface receivers ($\mathbf{x}_r$) using single-sided surface reflection data and an estimate of the direct arrival.
 
-Throughout, we use a consistent surface-first coordinate order $(\mathbf{x}_r, \mathbf{x}_f, t)$ or $(\mathbf{x}_s, \mathbf{x}_f, t)$, where $\ast$ denotes temporal convolution and $\cdot$ denotes pointwise multiplication. In the discrete implementation, the reflection response $R$ absorbs the acoustic quadrature scaling factor $(-2\,\Delta t\,\Delta x)$.
+Throughout, we use a consistent surface-first coordinate order $(\mathbf{x}_r, \mathbf{x}_f, t)$ or $(\mathbf{x}_s, \mathbf{x}_f, t)$, where $\ast$ denotes temporal convolution and $\cdot$ denotes pointwise multiplication. In the discrete implementation, the reflection response $R$ absorbs the acoustic quadrature scaling factor $(-2 \Delta t \Delta x)$.
 
 ---
 
@@ -19,7 +19,7 @@ Throughout, we use a consistent surface-first coordinate order $(\mathbf{x}_r, \
 #### a. Initial downgoing focusing function $f_0^+$:
 
 $$
-f_0^+(\mathbf{x}_s, \mathbf{x}_f, t) \approx T_d(\mathbf{x}_s, \mathbf{x}_f, -t) \tag{1}
+f_0^+(\mathbf{x}_s, \mathbf{x}_f, t) \approx T_d(\mathbf{x}_s, \mathbf{x}_f, -t)
 $$
 
 - Where:
@@ -30,7 +30,7 @@ $$
 #### b. Initial upgoing focusing function $f_0^-$:
 
 $$
-f_0^-(\mathbf{x}_r, \mathbf{x}_f, t) = \Theta(\mathbf{x}_r, \mathbf{x}_f, t) \cdot \int_S R(\mathbf{x}_r, \mathbf{x}_s, t) \ast f_0^+(\mathbf{x}_s, \mathbf{x}_f, t)\, d\mathbf{x}_s \tag{2}
+f_0^-(\mathbf{x}_r, \mathbf{x}_f, t) = \Theta(\mathbf{x}_r, \mathbf{x}_f, t) \cdot \int_S R(\mathbf{x}_r, \mathbf{x}_s, t) \ast f_0^+(\mathbf{x}_s, \mathbf{x}_f, t) \, d\mathbf{x}_s
 $$
 
 - Where:
@@ -47,27 +47,27 @@ For $k = 1, \dots, N$ iterations:
 - **Time-reversed intermediate downgoing coda** ($\tilde{m}_k^+$, stored as `mk_plus_time` in the code):
 
 $$
-\tilde{m}_{k}^{+}(\mathbf{x}_s, \mathbf{x}_f, t) = \Theta(\mathbf{x}_s, \mathbf{x}_f, t) \cdot \int_S R(\mathbf{x}_r, \mathbf{x}_s, t) \ast f_{k-1}^{-}(\mathbf{x}_r, \mathbf{x}_f, -t)\, d\mathbf{x}_r \tag{3a}
+\tilde{m}_k^+(\mathbf{x}_s, \mathbf{x}_f, t) = \Theta(\mathbf{x}_s, \mathbf{x}_f, t) \cdot \int_S R(\mathbf{x}_r, \mathbf{x}_s, t) \ast f_{k-1}^-(\mathbf{x}_r, \mathbf{x}_f, -t) \, d\mathbf{x}_r
 $$
 
 Reversing time (using window symmetry $\Theta(\mathbf{x}_s, \mathbf{x}_f, -t) = \Theta(\mathbf{x}_s, \mathbf{x}_f, t)$) yields the **downgoing focusing coda** $m_k^+$ (`mk_plus_coda`):
 
 $$
-m_{k}^{+}(\mathbf{x}_s, \mathbf{x}_f, t) = \tilde{m}_{k}^{+}(\mathbf{x}_s, \mathbf{x}_f, -t) = \Theta(\mathbf{x}_s, \mathbf{x}_f, t) \cdot \int_S R(\mathbf{x}_r, \mathbf{x}_s, -t) \ast f_{k-1}^{-}(\mathbf{x}_r, \mathbf{x}_f, t)\, d\mathbf{x}_r \tag{3b}
+m_k^+(\mathbf{x}_s, \mathbf{x}_f, t) = \tilde{m}_k^+(\mathbf{x}_s, \mathbf{x}_f, -t) = \Theta(\mathbf{x}_s, \mathbf{x}_f, t) \cdot \int_S R(\mathbf{x}_r, \mathbf{x}_s, -t) \ast f_{k-1}^-(\mathbf{x}_r, \mathbf{x}_f, t) \, d\mathbf{x}_r
 $$
 
 - **Updating the upgoing focusing function:**
 
 $$
-f_{k}^{-}(\mathbf{x}_r, \mathbf{x}_f, t) = f_{0}^{-}(\mathbf{x}_r, \mathbf{x}_f, t) + \Theta(\mathbf{x}_r, \mathbf{x}_f, t) \cdot \int_S R(\mathbf{x}_r, \mathbf{x}_s, t) \ast m_{k}^{+}(\mathbf{x}_s, \mathbf{x}_f, t)\, d\mathbf{x}_s \tag{4}
+f_k^-(\mathbf{x}_r, \mathbf{x}_f, t) = f_0^-(\mathbf{x}_r, \mathbf{x}_f, t) + \Theta(\mathbf{x}_r, \mathbf{x}_f, t) \cdot \int_S R(\mathbf{x}_r, \mathbf{x}_s, t) \ast m_k^+(\mathbf{x}_s, \mathbf{x}_f, t) \, d\mathbf{x}_s
 $$
 
-*(Keeping $f_0^-$ outside the second application of $\Theta$ avoids repeatedly squaring a tapered window edge across iterations; for a binary $\{0,1\}$ mask, $\Theta^2 = \Theta$.)*
+*(Keeping $f_0^-$ outside the second application of $\Theta$ avoids repeatedly squaring a tapered window edge across iterations; for a binary mask, $\Theta^2 = \Theta$.)*
 
 - **Total downgoing focusing function:**
 
 $$
-f_{k}^{+}(\mathbf{x}_s, \mathbf{x}_f, t) = f_{0}^{+}(\mathbf{x}_s, \mathbf{x}_f, t) + m_{k}^{+}(\mathbf{x}_s, \mathbf{x}_f, t) = f_{0}^{+}(\mathbf{x}_s, \mathbf{x}_f, t) + \tilde{m}_{k}^{+}(\mathbf{x}_s, \mathbf{x}_f, -t) \tag{5}
+f_k^+(\mathbf{x}_s, \mathbf{x}_f, t) = f_0^+(\mathbf{x}_s, \mathbf{x}_f, t) + m_k^+(\mathbf{x}_s, \mathbf{x}_f, t) = f_0^+(\mathbf{x}_s, \mathbf{x}_f, t) + \tilde{m}_k^+(\mathbf{x}_s, \mathbf{x}_f, -t)
 $$
 
 ---
@@ -77,19 +77,19 @@ $$
 #### a. Downgoing Green's function ($G^+$):
 
 $$
-G^+(\mathbf{x}_r, \mathbf{x}_f, t) = f_k^+(\mathbf{x}_r, \mathbf{x}_f, -t) - \int_S R(\mathbf{x}_r, \mathbf{x}_s, t) \ast f_k^-(\mathbf{x}_s, \mathbf{x}_f, -t)\, d\mathbf{x}_s \tag{6}
+G^+(\mathbf{x}_r, \mathbf{x}_f, t) = f_k^+(\mathbf{x}_r, \mathbf{x}_f, -t) - \int_S R(\mathbf{x}_r, \mathbf{x}_s, t) \ast f_k^-(\mathbf{x}_s, \mathbf{x}_f, -t) \, d\mathbf{x}_s
 $$
 
 #### b. Upgoing Green's function ($G^-$):
 
 $$
-G^-(\mathbf{x}_r, \mathbf{x}_f, t) = -f_k^-(\mathbf{x}_r, \mathbf{x}_f, t) + \int_S R(\mathbf{x}_r, \mathbf{x}_s, t) \ast f_k^+(\mathbf{x}_s, \mathbf{x}_f, t)\, d\mathbf{x}_s \tag{7}
+G^-(\mathbf{x}_r, \mathbf{x}_f, t) = -f_k^-(\mathbf{x}_r, \mathbf{x}_f, t) + \int_S R(\mathbf{x}_r, \mathbf{x}_s, t) \ast f_k^+(\mathbf{x}_s, \mathbf{x}_f, t) \, d\mathbf{x}_s
 $$
 
 #### c. Total Green's function:
 
 $$
-G_{\text{total}}(\mathbf{x}_r, \mathbf{x}_f, t) = G^+(\mathbf{x}_r, \mathbf{x}_f, t) + G^-(\mathbf{x}_r, \mathbf{x}_f, t) \tag{8}
+G_{\text{total}}(\mathbf{x}_r, \mathbf{x}_f, t) = G^+(\mathbf{x}_r, \mathbf{x}_f, t) + G^-(\mathbf{x}_r, \mathbf{x}_f, t)
 $$
 
 Equivalently, $G^-(\mathbf{x}_r, \mathbf{x}_f, t) = G_{\text{total}}(\mathbf{x}_r, \mathbf{x}_f, t) - G^+(\mathbf{x}_r, \mathbf{x}_f, t)$.
@@ -103,10 +103,10 @@ Equivalently, $G^-(\mathbf{x}_r, \mathbf{x}_f, t) = G_{\text{total}}(\mathbf{x}_
 
 $$
 w_{\text{tukey}}(i) = \begin{cases}
-\dfrac{1}{2} \left[1 + \cos\!\left(\pi \left(\dfrac{2i}{\alpha(N-1)} - 1\right)\right)\right], & 0 \leq i \leq \dfrac{\alpha(N-1)}{2}, \\[8pt]
-1, & \dfrac{\alpha(N-1)}{2} < i < (N-1)\left(1 - \dfrac{\alpha}{2}\right), \\[8pt]
-\dfrac{1}{2} \left[1 + \cos\!\left(\pi \left(\dfrac{2i}{\alpha(N-1)} - \dfrac{2}{\alpha} + 1\right)\right)\right], & (N-1)\left(1 - \dfrac{\alpha}{2}\right) \leq i \leq N-1.
-\end{cases} \tag{9}
+\frac{1}{2} \left[1 + \cos\left(\pi \left(\frac{2i}{\alpha(N-1)} - 1\right)\right)\right] & 0 \leq i \leq \frac{\alpha(N-1)}{2} \\
+1 & \frac{\alpha(N-1)}{2} < i < (N-1)\left(1 - \frac{\alpha}{2}\right) \\
+\frac{1}{2} \left[1 + \cos\left(\pi \left(\frac{2i}{\alpha(N-1)} - \frac{2}{\alpha} + 1\right)\right)\right] & (N-1)\left(1 - \frac{\alpha}{2}\right) \leq i \leq N-1
+\end{cases}
 $$
 
 - Where $\alpha$ is the taper fraction (`tp`): $\alpha = 0$ gives a rectangular window and $\alpha = 1$ gives a Hann window.
@@ -123,7 +123,7 @@ $$
    Because $\Theta$ is symmetric in time, $1 - \Theta$ leaves negative times $t \le -(t_d - \epsilon)$ unmuted unless combined with the Heaviside step $H(t)$ ($1$ for $t \ge 0$, $0$ for $t < 0$):
 
 $$
-G_{\text{final}}(\mathbf{x}_r, \mathbf{x}_f, t) = H(t)\,\big(1 - \Theta(\mathbf{x}_r, \mathbf{x}_f, t)\big)\,G_{\text{total}}(\mathbf{x}_r, \mathbf{x}_f, t)
+G_{\text{final}}(\mathbf{x}_r, \mathbf{x}_f, t) = H(t) \left(1 - \Theta(\mathbf{x}_r, \mathbf{x}_f, t)\right) G_{\text{total}}(\mathbf{x}_r, \mathbf{x}_f, t)
 $$
 
 ---
@@ -133,7 +133,7 @@ $$
 Applied **after** the causal pre-direct arrival mute so muted pre-arrival artefacts cannot skew amplitude scaling:
 
 $$
-G_{\text{norm}}(\mathbf{x}_r, \mathbf{x}_f, t) = \frac{G_{\text{final}}(\mathbf{x}_r, \mathbf{x}_f, t)}{\max_{t,\mathbf{x}_r}\left|G_{\text{final}}(\mathbf{x}_r, \mathbf{x}_f, t)\right|}
+G_{\text{norm}}(\mathbf{x}_r, \mathbf{x}_f, t) = \frac{G_{\text{final}}(\mathbf{x}_r, \mathbf{x}_f, t)}{\max_{t,\mathbf{x}_r} \left|G_{\text{final}}(\mathbf{x}_r, \mathbf{x}_f, t)\right|}
 $$
 
 ---
@@ -143,10 +143,10 @@ $$
 Computed via direct forward modeling with a causal source at the focal point $\mathbf{x}_f = (x_f, z_f)$ (for constant density $\rho$):
 
 $$
-\left( \frac{1}{c^2(x, z)} \frac{\partial^2}{\partial t^2} - \nabla^2 \right) G(x, z; x_f, z_f, t) = \delta(x - x_f)\delta(z - z_f)\delta(t), \qquad G = 0 \text{ for } t < 0 \tag{10}
+\left( \frac{1}{c^2(x, z)} \frac{\partial^2}{\partial t^2} - \nabla^2 \right) G(x, z; x_f, z_f, t) = \delta(x - x_f)\delta(z - z_f)\delta(t), \quad G = 0 \text{ for } t < 0
 $$
 
-In variable-density acoustic media, the spatial term becomes $-\nabla\cdot(\rho^{-1}\nabla G)$ with $(\rho c^2)^{-1}\partial_t^2 G$. In practice, the stored ground truth `gt` is band-limited by convolution with the source wavelet $w(t)$.
+In variable-density acoustic media, the spatial term becomes $-\nabla \cdot (\rho^{-1} \nabla G)$ with $(\rho c^2)^{-1} \partial_t^2 G$. In practice, the stored ground truth `gt` is band-limited by convolution with the source wavelet $w(t)$.
 
 ---
 
@@ -187,42 +187,33 @@ In variable-density acoustic media, the spatial term becomes $-\nabla\cdot(\rho^
 
 **marchenko_imaging_gpu_optimized.ipynb** implements **Marchenko-based imaging** using the retrieved **upgoing Green's function** $G^-$ and the **causal direct arrival** $T_d$.
 
-When a focal point $\mathbf{x}_f$ lies on a subsurface reflector, the virtual source at $\mathbf{x}_f$ reflects upward immediately at $t = 0$ and arrives at surface receiver $\mathbf{x}_r$ at the **positive** one-way travel time $t = +t_d(\mathbf{x}_r, \mathbf{x}_f)$—matching the arrival time of the causal direct wave $T_d(\mathbf{x}_r, \mathbf{x}_f, t)$.
+When a focal point $\mathbf{x}_f$ lies on a subsurface reflector, the virtual source at $\mathbf{x}_f$ reflects upward immediately at $t = 0$ and arrives at surface receiver $\mathbf{x}_r$ at the **positive** one-way travel time $t = +t_d(\mathbf{x}_r, \mathbf{x}_f)$, matching the arrival time of the causal direct wave $T_d(\mathbf{x}_r, \mathbf{x}_f, t)$.
 
 The **Marchenko zero-lag cross-correlation imaging condition** correlates the causal direct arrival $T_d(+t)$ with the retrieved upgoing Green's function $G^-(+t)$:
 
 $$
-I_{\text{cc}}(\mathbf{x}_f)
-= \int_S \int_{0}^{\infty} T_d(\mathbf{x}_r, \mathbf{x}_f, t)\, G^-(\mathbf{x}_r, \mathbf{x}_f, t)\, dt\, d\mathbf{x}_r
-\approx \sum_{\mathbf{x}_r} \sum_{t \ge 0} T_d(\mathbf{x}_r, \mathbf{x}_f, t)\, G^-(\mathbf{x}_r, \mathbf{x}_f, t)\,\Delta t\,\Delta x_r
-\tag{11}
+I_{\text{cc}}(\mathbf{x}_f) = \int_S \int_0^\infty T_d(\mathbf{x}_r, \mathbf{x}_f, t) \, G^-(\mathbf{x}_r, \mathbf{x}_f, t) \, dt \, d\mathbf{x}_r \approx \sum_{\mathbf{x}_r} \sum_{t \ge 0} T_d(\mathbf{x}_r, \mathbf{x}_f, t) \, G^-(\mathbf{x}_r, \mathbf{x}_f, t) \, \Delta t \, \Delta x_r
 $$
 
 Because $f_0^+(\mathbf{x}_r, \mathbf{x}_f, t) \approx T_d(\mathbf{x}_r, \mathbf{x}_f, -t)$ is the **time-reversed** direct arrival (supported at negative times $t = -t_d < 0$), this is equivalently the **zero-lag temporal convolution** of $f_0^+$ with $G^-$:
 
 $$
-I_{\text{cc}}(\mathbf{x}_f)
-= \int_S \int_{-\infty}^{\infty} f_0^+(\mathbf{x}_r, \mathbf{x}_f, -t)\, G^-(\mathbf{x}_r, \mathbf{x}_f, t)\, dt\, d\mathbf{x}_r
-= \int_S \big(f_0^+ \ast G^-\big)(\mathbf{x}_r, \mathbf{x}_f, 0)\, d\mathbf{x}_r.
-\tag{12}
+I_{\text{cc}}(\mathbf{x}_f) = \int_S \int_{-\infty}^\infty f_0^+(\mathbf{x}_r, \mathbf{x}_f, -t) \, G^-(\mathbf{x}_r, \mathbf{x}_f, t) \, dt \, d\mathbf{x}_r = \int_S (f_0^+ \ast G^-)(\mathbf{x}_r, \mathbf{x}_f, 0) \, d\mathbf{x}_r
 $$
 
-*(A pointwise product $f_0^+(t)\,G^-(t) = T_d(-t)\,G^-(t)$ has zero overlap because $T_d(-t)$ lives at $t < 0$ while $G^-(t)$ lives at $t > 0$.)*
+*(A pointwise product $f_0^+(t) G^-(t) = T_d(-t) G^-(t)$ has zero overlap because $T_d(-t)$ lives at $t < 0$ while $G^-(t)$ lives at $t > 0$.)*
 
 ### **Illumination-Normalized Imaging Condition**
 
-To compensate for depth-dependent geometrical spreading of $T_d$ without distorting relative reflector amplitudes across pixels (as per-pixel $\max|G_{\text{total}}|$ scaling would), we normalize by the direct-wave energy at each focal point:
+To compensate for depth-dependent geometrical spreading of $T_d$ without distorting relative reflector amplitudes across pixels (as per-pixel $\max |G_{\text{total}}|$ scaling would), we normalize by the direct-wave energy at each focal point:
 
 $$
-I(\mathbf{x}_f)
-= \frac{\displaystyle \sum_{\mathbf{x}_r} \sum_{t \ge 0} T_d(\mathbf{x}_r, \mathbf{x}_f, t)\, G^-(\mathbf{x}_r, \mathbf{x}_f, t)}
-       {\displaystyle \sum_{\mathbf{x}_r} \sum_{t \ge 0} \left|T_d(\mathbf{x}_r, \mathbf{x}_f, t)\right|^2}.
-\tag{13}
+I(\mathbf{x}_f) = \frac{\sum_{\mathbf{x}_r} \sum_{t \ge 0} T_d(\mathbf{x}_r, \mathbf{x}_f, t) \, G^-(\mathbf{x}_r, \mathbf{x}_f, t)}{\sum_{\mathbf{x}_r} \sum_{t \ge 0} \left|T_d(\mathbf{x}_r, \mathbf{x}_f, t)\right|^2}
 $$
 
 ### Interpretation
 
-Unlike single-scattering migration, $G^-$ is retrieved via the coupled Marchenko equations so that overburden internal multiples are accounted for before imaging. Because only $G^-$ enters Eq. (13), the batched GPU imaging kernel bypasses computing $G^+$ and $G_{\text{total}}$ altogether.
+Unlike single-scattering migration, $G^-$ is retrieved via the coupled Marchenko equations so that overburden internal multiples are accounted for before imaging. Because only $G^-$ enters the imaging condition, the batched GPU imaging kernel bypasses computing $G^+$ and $G_{\text{total}}$ altogether.
 
 ---
 
