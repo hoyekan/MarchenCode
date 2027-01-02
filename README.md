@@ -4,6 +4,20 @@ This repo contains GPU-optimized Python (CuPy) code to compute Marchenko Green's
 
 ---
 
+## Quick Start & Data Setup
+
+1. **Download the synthetic benchmark data:** Obtain the original MATLAB package and .mat data files (ICCR_marchenko_R.mat, ICCR_marchenko_TD.mat, ICCR_marchenko_theta.mat, ICCR_marchenko_GT.mat, ICCR_marchenko_eik.mat, ICCR_marchenko_wav.mat, and ICCR_marchenko_vel.mat) from the [SEG Software Wiki](https://wiki.seg.org/wiki/Software:Marchenko_for_imaging) accompanying Lomas & Curtis (2019).
+2. **Place the .mat files:**
+   - **Google Colab (NVIDIA T4 or newer GPU):** Upload to /content/drive/MyDrive/Marchenko/DATA/MAT/ (the notebooks mount Google Drive automatically when running in Colab).
+   - **Local GPU workstation:** Place the files in ./Marchenko/DATA/MAT/ relative to the notebook directory (no Colab dependencies required).
+3. **Requirements:** Python 3.10+, cupy (e.g., pip install cupy-cuda12x), 
+umpy, scipy, matplotlib, and 	qdm.
+4. **Notebooks included:**
+   - marchenko_gpu_optimized.ipynb — 2D Marchenko focusing-function iteration and single-focal-point Green's-function retrieval (static precomputed direct arrival + modular eikonal-based version).
+   - marchenko_imaging_gpu_optimized.ipynb — Batched GPU 2D target-zone Marchenko imaging (atch_z = 32) with optional illumination normalisation.
+
+---
+
 ## Green's Functions Estimation Using Marchenko Methods — GPU-Optimized CuPy Code
 
 ### Marchenko Method Formulas
@@ -25,7 +39,7 @@ $$
 - Where:
   - $T_d(\mathbf{x}_s, \mathbf{x}_f, t)$ is the causal direct-arrival wavefield (one-way travel time) between the subsurface focal point $\mathbf{x}_f$ and surface coordinate $\mathbf{x}_s$.
   - Time reversal approximates the inverse direct transmission response $T_d^{-1}$ (exact up to transmission-loss amplitude scaling in a lossless medium).
-- Implementation: Time reversal of the direct arrival (`cp.flipud(direct)`).
+- Implementation: Exact centered time reversal about index `mid = ts // 2` (`time_reverse_centered(direct)`, which reduces to `cp.flipud` for odd `ts` and preserves `t = 0` for even `ts`).
 
 #### b. Initial upgoing focusing function $f_0^-$:
 
@@ -77,7 +91,7 @@ $$
 #### a. Downgoing Green's function ($G^+$):
 
 $$
-G^+(\mathbf{x}_r, \mathbf{x}_f, t) = f_k^+(\mathbf{x}_r, \mathbf{x}_f, -t) - \int_S R(\mathbf{x}_r, \mathbf{x}_s, t) \ast f_k^-(\mathbf{x}_s, \mathbf{x}_f, -t) \, d\mathbf{x}_s
+G^+(\mathbf{x}_s, \mathbf{x}_f, t) = f_k^+(\mathbf{x}_s, \mathbf{x}_f, -t) - \int_S R(\mathbf{x}_r, \mathbf{x}_s, t) \ast f_k^-(\mathbf{x}_r, \mathbf{x}_f, -t) \, d\mathbf{x}_r
 $$
 
 #### b. Upgoing Green's function ($G^-$):
@@ -92,7 +106,7 @@ $$
 G_{\text{total}}(\mathbf{x}_r, \mathbf{x}_f, t) = G^+(\mathbf{x}_r, \mathbf{x}_f, t) + G^-(\mathbf{x}_r, \mathbf{x}_f, t)
 $$
 
-Equivalently, $G^-(\mathbf{x}_r, \mathbf{x}_f, t) = G_{\text{total}}(\mathbf{x}_r, \mathbf{x}_f, t) - G^+(\mathbf{x}_r, \mathbf{x}_f, t)$.
+*(For co-located reciprocal surface stations $\mathbf{x}_s = \mathbf{x}_r$, $G^+$ and $G^-$ share the same surface grid so $G_{\text{total}} = G^+ + G^-$, equivalently $G^- = G_{\text{total}} - G^+$.)*
 
 ---
 
@@ -160,7 +174,7 @@ In variable-density acoustic media, the spatial term becomes $-\nabla \cdot (\rh
 | $f_k^+$ | `fk_plus_time` | Downgoing focusing function |
 | $f_k^-$ | `fk_minus_time` | Upgoing focusing function |
 | $\tilde{m}_k^+$ | `mk_plus_time` | Time-reversed intermediate downgoing coda |
-| $m_k^+$ | `mk_plus_coda` | Downgoing focusing coda (`flipud(mk_plus_time)`) |
+| $m_k^+$ | `mk_plus_coda` | Downgoing focusing coda (`time_reverse_centered(mk_plus_time)`) |
 | $G^+$ | `g_plus` | Downgoing Green's function |
 | $G^-$ | `g_minus` | Upgoing Green's function |
 | $w$ | `tap_vector` / `tap_gpu` | Spatial Tukey taper applied on the integration axis |
@@ -217,7 +231,7 @@ Unlike single-scattering migration, $G^-$ is retrieved via the coupled Marchenko
 
 ---
 
-##### Figure 1: Input Shot Gather
+##### Figure 1: Input Shot Gathers (Deterministic Surface Positions)
 
 ![](plots/01_Shot_Gathers.png)
 
@@ -225,13 +239,23 @@ Unlike single-scattering migration, $G^-$ is retrieved via the coupled Marchenko
 
 ![](plots/02_Focusing_Functions.png)
 
-##### Figure 3: Estimated Green's Function
+##### Figure 3: Estimated Green's Functions vs. Ground Truth
 
-![](plots/Green%20Function.png)
+![](plots/03_Greens_Functions.png)
 
-##### Figure 4: Marchenko Imaging
+##### Figure 4: Modular Eikonal-Driven Green's Function Retrieval ( = 1000\text{ m},\ z = 800\text{ m}$)
 
-![](plots/image.png)
+![](plots/marchenko.png)
+
+##### Figure 5: Velocity Model with Targeted Imaging Area
+
+![](plots/01_Velocity_Model_Area.png)
+
+##### Figure 6: Batched 2D Marchenko Image (Full Model Extent and Zoomed Target Zone)
+
+![](plots/02_Marchenko_Image_Full.png)
+
+![](plots/03_Marchenko_Image_Zoomed.png)
 
 ---
 
